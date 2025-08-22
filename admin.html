@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-blue: #0A192F;
+            --secondary-blue: #1C2B3E;
+            --accent-cyan: #64FFDA;
+            --text-color-light: #ccd6f6;
+            --text-color-dark: #8892b0;
+            --bg-dark: #0A192F;
+            --card-bg: #112240;
+            --input-bg: #223344;
+            --shadow-light: rgba(0, 0, 0, 0.2);
+            --shadow-dark: rgba(0, 0, 0, 0.5);
+        }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-color-light);
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: var(--card-bg);
+            padding: 20px 40px;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px var(--shadow-light), 0 10px 20px var(--shadow-dark);
+        }
+        h2 {
+            color: var(--accent-cyan);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .controls {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+        .controls button {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        #deleteDataBtn {
+            background-color: #e74c3c;
+            color: white;
+        }
+        #deleteDataBtn:hover {
+            background-color: #c0392b;
+        }
+        #logoutBtn {
+            background-color: #3498db;
+            color: white;
+        }
+        #logoutBtn:hover {
+            background-color: #2980b9;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            text-align: left;
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--secondary-blue);
+        }
+        th {
+            background-color: var(--secondary-blue);
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+        tr:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+        .status-verified {
+            color: #2ecc71;
+            font-weight: 600;
+        }
+        .status-pending {
+            color: #f1c40f;
+            font-weight: 600;
+        }
+        .status-rejected {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        .action-buttons button, .action-buttons a {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9em;
+            cursor: pointer;
+            text-decoration: none;
+            color: white;
+            transition: background-color 0.3s ease;
+        }
+        .verify-btn { background-color: #27ae60; }
+        .verify-btn:hover { background-color: #229954; }
+        .reject-btn { background-color: #e74c3c; }
+        .reject-btn:hover { background-color: #c0392b; }
+        .delete-btn { background-color: #9b59b6; }
+        .delete-btn:hover { background-color: #8e44ad; }
+        .screenshot-link {
+            color: var(--accent-cyan);
+            text-decoration: none;
+        }
+        .screenshot-link:hover {
+            text-decoration: underline;
+        }
+        #message {
+            text-align: center;
+            color: var(--text-color-light);
+            margin-top: 20px;
+        }
+        .lds-dual-ring {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+        }
+        .lds-dual-ring:after {
+            content: " ";
+            display: block;
+            width: 18px;
+            height: 18px;
+            margin: 3px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            border-color: #fff transparent #fff transparent;
+            animation: lds-dual-ring 1.2s linear infinite;
+        }
+        @keyframes lds-dual-ring {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Admin Panel</h2>
+    
+    <div class="controls">
+        <button id="deleteDataBtn">Delete All Data</button>
+        <button id="logoutBtn">Logout</button>
+    </div>
+
+    <div id="loading" style="text-align: center;">
+        <div class="lds-dual-ring"></div>
+        <p>Loading registrations...</p>
+    </div>
+
+    <table id="registrationsTable" style="display: none;">
+        <thead>
+            <tr>
+                <th>Squad Name</th>
+                <th>Leader Name</th>
+                <th>Phone</th>
+                <th>Screenshot</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="registrationsBody"></tbody>
+    </table>
+
+    <div id="message" style="display: none;">No registrations found.</div>
+</div>
+
+<script type="module">
+    import { app } from './firebaseConfig.js';
+    import { getFirestore, collection, query, getDocs, doc, deleteDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js';
+
+    const db = getFirestore(app);
+    const registrationsBody = document.getElementById('registrationsBody');
+    const loadingDiv = document.getElementById('loading');
+    const registrationsTable = document.getElementById('registrationsTable');
+    const messageDiv = document.getElementById('message');
+    const deleteDataBtn = document.getElementById('deleteDataBtn');
+
+    async function fetchData() {
+        loadingDiv.style.display = 'block';
+        registrationsTable.style.display = 'none';
+        messageDiv.style.display = 'none';
+        
+        try {
+            const q = query(collection(db, 'registrations'));
+            const querySnapshot = await getDocs(q);
+
+            if (querySnapshot.empty) {
+                messageDiv.textContent = 'No registrations found.';
+                messageDiv.style.display = 'block';
+                deleteDataBtn.style.display = 'none';
+                return;
+            }
+
+            deleteDataBtn.style.display = 'block';
+            registrationsBody.innerHTML = '';
+            querySnapshot.forEach((doc) => {
+                const data = doc.data();
+                const row = document.createElement('tr');
+                let statusClass = '';
+                if (data.status === 'Verified') {
+                    statusClass = 'status-verified';
+                } else if (data.status === 'Rejected') {
+                    statusClass = 'status-rejected';
+                } else {
+                    statusClass = 'status-pending';
+                }
+
+                row.innerHTML = `
+                    <td>${data.squadName}</td>
+                    <td>${data.leaderName}</td>
+                    <td>${data.phone}</td>
+                    <td><a href="${data.screenshot}" target="_blank" class="screenshot-link">View Screenshot</a></td>
+                    <td class="${statusClass}">${data.status}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="verify-btn" data-id="${doc.id}" data-action="verify">Verify</button>
+                            <button class="reject-btn" data-id="${doc.id}" data-action="reject">Reject</button>
+                            <button class="delete-btn" data-id="${doc.id}" data-action="delete">Delete</button>
+                        </div>
+                    </td>
+                `;
+                registrationsBody.appendChild(row);
+            });
+
+            registrationsTable.style.display = 'table';
+            messageDiv.style.display = 'none';
+
+        } catch (error) {
+            console.error("Error fetching documents: ", error);
+            messageDiv.textContent = 'Failed to load data. Check console for details.';
+            messageDiv.style.display = 'block';
+        } finally {
+            loadingDiv.style.display = 'none';
+        }
+    }
+
+    // New function to delete all data
+    async function deleteAllData() {
+        if (!confirm('Are you sure you want to delete ALL registration data? This action cannot be undone.')) {
+            return;
+        }
+
+        deleteDataBtn.textContent = 'Deleting...';
+        deleteDataBtn.disabled = true;
+
+        try {
+            const registrationsRef = collection(db, 'registrations');
+            const q = query(registrationsRef);
+            const querySnapshot = await getDocs(q);
+            
+            if (querySnapshot.empty) {
+                alert('No data to delete.');
+                return;
+            }
+            
+            const deletePromises = [];
+            querySnapshot.forEach((doc) => {
+                deletePromises.push(deleteDoc(doc.ref));
+            });
+
+            await Promise.all(deletePromises);
+            
+            alert('All registration data has been successfully deleted.');
+            fetchData(); // Refresh the table
+
+        } catch (error) {
+            console.error("Error deleting documents: ", error);
+            alert('An error occurred while deleting data. Please try again.');
+        } finally {
+            deleteDataBtn.textContent = 'Delete All Data';
+            deleteDataBtn.disabled = false;
+        }
+    }
+
+    // Event listener for the "Delete All Data" button
+    deleteDataBtn.addEventListener('click', deleteAllData);
+
+    // Event delegation for action buttons
+    registrationsBody.addEventListener('click', async (e) => {
+        const target = e.target;
+        if (target.tagName === 'BUTTON') {
+            const docId = target.dataset.id;
+            const action = target.dataset.action;
+
+            if (action === 'verify') {
+                await updateDoc(doc(db, 'registrations', docId), { status: 'Verified' });
+                alert('Registration marked as Verified.');
+            } else if (action === 'reject') {
+                await updateDoc(doc(db, 'registrations', docId), { status: 'Rejected' });
+                alert('Registration marked as Rejected.');
+            } else if (action === 'delete') {
+                if (confirm('Are you sure you want to delete this registration?')) {
+                    await deleteDoc(doc(db, 'registrations', docId));
+                    alert('Registration deleted.');
+                }
+            }
+            fetchData(); // Refresh the table
+        }
+    });
+
+    fetchData(); // Initial data load
+</script>
+</body>
+</html>

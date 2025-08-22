@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration Complete!</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Shared Styles from index.html */
+        :root {
+            --primary-blue: #0A192F;
+            --secondary-blue: #1C2B3E;
+            --accent-cyan: #64FFDA;
+            --text-color-light: #ccd6f6;
+            --text-color-dark: #8892b0;
+            --bg-dark: #0A192F;
+            --card-bg: #112240;
+            --input-bg: #223344;
+            --shadow-light: rgba(0, 0, 0, 0.2);
+            --shadow-dark: rgba(0, 0, 0, 0.5);
+        }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-color-light);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            background-image: radial-gradient(circle, #1C2B3E, #0A192F);
+        }
+        .card {
+            background-color: var(--card-bg);
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 
+                0 4px 6px var(--shadow-light),
+                0 10px 20px var(--shadow-dark),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            width: 100%;
+            max-width: 480px;
+            box-sizing: border-box;
+            transform-style: preserve-3d;
+            transform: perspective(1000px) rotateX(5deg);
+            transition: transform 0.5s ease-in-out;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            text-align: center;
+        }
+        .card:hover {
+            transform: perspective(1000px) rotateX(0deg);
+        }
+        h2 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            color: var(--accent-cyan);
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+        h3 {
+            font-size: 1.2em;
+            color: var(--text-color-light);
+            margin-top: 30px;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        .receipt-details {
+            text-align: left;
+            margin-top: 20px;
+            line-height: 1.6;
+        }
+        .receipt-details p {
+            margin: 0;
+            padding: 8px 0;
+            border-bottom: 1px dashed var(--text-color-dark);
+        }
+        .receipt-details span {
+            font-weight: 600;
+            color: var(--accent-cyan);
+            display: inline-block;
+            width: 150px;
+        }
+        .credits {
+            font-size: 0.7em;
+            color: var(--text-color-dark);
+            text-align: center;
+            margin-top: 20px;
+            opacity: 0.7;
+        }
+        .button-container {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        .action-button {
+            padding: 12px 24px;
+            background-color: var(--accent-cyan);
+            color: var(--primary-blue);
+            border: none;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 1em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        .action-button:hover {
+            background-color: #55EED8;
+        }
+    </style>
+</head>
+<body>
+
+<div id="receiptCard" class="card">
+    <h2>Registration Complete!</h2>
+    <h3 id="thankYouMessage">Thanks for registering and see you in battle!</h3>
+
+    <div id="loading" style="text-align: center;">Loading your details...</div>
+
+    <div id="receipt" style="display: none;">
+        <div class="receipt-details">
+            <p><span>Registration ID:</span> <span id="regId"></span></p>
+            <p><span>Squad Name:</span> <span id="squadName"></span></p>
+            <p><span>Leader Name:</span> <span id="leaderName"></span></p>
+            <p><span>Phone:</span> <span id="phone"></span></p>
+            <p><span>Status:</span> <span id="status"></span></p>
+        </div>
+        
+        <div class="button-container">
+            <button id="downloadBtn" class="action-button">Download Receipt</button>
+            <a href="index.html" class="action-button">Go Back to Home</a>
+        </div>
+    </div>
+
+    <div id="error" style="display: none;">
+        <p style="color: var(--accent-cyan);">An error occurred. We could not find your registration details.</p>
+        <a href="index.html" class="action-button">Go Back to Home</a>
+    </div>
+
+    <div class="credits">
+        <p>website by Austin Tino, Karthik Raja, Vishwa, Rohit Naren </p>
+        <p>Department of CSE</p>
+    </div>
+</div>
+
+<script type="module">
+    import { app } from './firebaseConfig.js';
+    import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js';
+
+    const db = getFirestore(app);
+
+    const loadingDiv = document.getElementById('loading');
+    const receiptDiv = document.getElementById('receipt');
+    const errorDiv = document.getElementById('error');
+    const downloadBtn = document.getElementById('downloadBtn');
+    
+    const regIdElement = document.getElementById('regId');
+    const squadNameElement = document.getElementById('squadName');
+    const leaderNameElement = document.getElementById('leaderName');
+    const phoneElement = document.getElementById('phone');
+    const statusElement = document.getElementById('status');
+
+    async function loadReceipt() {
+        const params = new URLSearchParams(window.location.search);
+        const registrationId = params.get('id');
+        
+        // Hide the thank you message initially, show only after a successful fetch
+        document.getElementById('thankYouMessage').style.display = 'none';
+
+        if (!registrationId) {
+            loadingDiv.style.display = 'none';
+            errorDiv.style.display = 'block';
+            return;
+        }
+
+        try {
+            const docRef = doc(db, 'registrations', registrationId);
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                
+                regIdElement.textContent = registrationId;
+                squadNameElement.textContent = data.squadName;
+                leaderNameElement.textContent = data.leaderName;
+                phoneElement.textContent = data.phone;
+                statusElement.textContent = data.status;
+
+                loadingDiv.style.display = 'none';
+                receiptDiv.style.display = 'block';
+                document.getElementById('thankYouMessage').style.display = 'block';
+
+                // Add event listener for the download button here
+                downloadBtn.addEventListener('click', () => {
+                    const receiptContent = document.getElementById('receiptCard').outerHTML;
+                    const blob = new Blob([receiptContent], { type: 'text/html' });
+                    const url = URL.createObjectURL(blob);
+                    
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `tournament_receipt_${registrationId}.html`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                });
+
+            } else {
+                loadingDiv.style.display = 'none';
+                errorDiv.style.display = 'block';
+            }
+        } catch (error) {
+            console.error("Error fetching document:", error);
+            loadingDiv.style.display = 'none';
+            errorDiv.style.display = 'block';
+        }
+    }
+
+    window.addEventListener('load', loadReceipt);
+</script>
+</body>
+</html>
